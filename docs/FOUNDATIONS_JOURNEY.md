@@ -460,12 +460,98 @@ This idea — functions as ordinary values that can be passed around — is the 
 
 ### Recursion: defining things in terms of themselves
 
-The natural numbers 0, 1, 2, 3, … have a special structure: every number is either 0, or the "successor" (next number) of some other number. This lets us define functions by saying what they do on 0 and what they do on the successor:
+The natural numbers 0, 1, 2, 3, … have a special structure: every number is either 0, or the "successor" (next number) of some other number. 1 is the successor of 0, 2 is the successor of 1, and so on. We write "the successor of *n*" as *n* + 1 for now (or, more precisely, as succ(*n*); see below).
+
+This structure lets us define a function by saying only two things: what it does on 0, and what it does on the successor of a number, *in terms of what it does on that number*. Here is how a theorem prover defines addition itself:
+
+- **(Equation 1, the base case)** add(*m*, 0) = *m*
+- **(Equation 2, the recursive case)** add(*m*, *n* + 1) = add(*m*, *n*) + 1
+
+In words: "adding 0 changes nothing", and "adding one more than *n* gives one more than adding *n*". This is a **recursive definition**: the function being defined, add, appears on *both* sides of Equation 2.
+
+#### Why it looks circular
+
+At first sight Equation 2 seems to define addition using addition, which would be like a dictionary defining "big" as "big". There are actually **two separate worries** hiding in it:
+
+1. **add appears on both sides.** To know add(*m*, *n* + 1), we must already know add(*m*, *n*). Isn't that assuming what we are trying to define?
+2. **"+" appears inside the definition of addition.** The equation contains *n* + 1 on the left and "… + 1" on the right. If we are only now defining addition, what is that "+" doing there?
+
+Both worries have precise answers, and understanding them is understanding recursion.
+
+#### Answer to worry 2: the "+ 1" is not the addition being defined
+
+The "+ 1" in Equation 2 is **not** the add function. It is the more primitive operation **successor**, "the next number", which exists *before* addition is defined: it is one of the two basic ways of building a natural number (the other being 0). Writing succ for it, the definition really says:
 
 - add(*m*, 0) = *m*
-- add(*m*, *n* + 1) = add(*m*, *n*) + 1
+- add(*m*, succ(*n*)) = succ(add(*m*, *n*))
 
-This is a **recursive definition**. It looks circular, but it is not: each step reduces *n*, and eventually we reach 0. Recursion is how almost everything about numbers is defined in a theorem prover — including addition itself, which is why the Natural Number Game starts there.
+Now there is no "+" anywhere on the right-hand sides. Everything is built from things we already have: the number *m*, the operation succ, and add *at a smaller input*. (In Lean, `n + 1` in a pattern is just friendly notation for `Nat.succ n`; Chapter 9 shows the definition written with `.succ`.)
+
+Notice also that "+ 1" plays **two different roles** in the original Equation 2:
+
+| Where | What it does |
+|---|---|
+| Left side: add(*m*, ***n* + 1**) | It is a **pattern**: "this equation is for inputs that are the successor of some number; call that number *n*". It *takes the input apart*. |
+| Right side: add(*m*, *n*) ***+ 1*** | It is an **instruction**: "take the result and step to the next number". It *builds the output*. |
+
+So the left side asks "is the second input one more than something?" and, if so, names that something *n*. The right side says what to do with *n*.
+
+#### Answer to worry 1: add on the right is used at a smaller input
+
+Equation 2 does not define add(*m*, *n* + 1) in terms of add(*m*, *n* + 1). It defines it in terms of add(*m*, ***n***) — the same function at a **strictly smaller** second input. The second input goes down by one at each step, and the natural numbers have no infinite descending chains: counting down from any number, you reach 0 after finitely many steps. At 0, Equation 1 gives an answer with no add on the right at all. That is where the process stops.
+
+Watch it compute add(3, 2) step by step. (2 = succ(1) and 1 = succ(0).)
+
+| Step | Expression | Which equation | Why |
+|---|---|---|---|
+| 1 | add(3, 2) | Eq. 2 with *n* = 1 | 2 is the successor of 1 |
+| 2 | add(3, 1) + 1 | Eq. 2 with *n* = 0 | 1 is the successor of 0 |
+| 3 | (add(3, 0) + 1) + 1 | Eq. 1 | the second input has reached 0 |
+| 4 | (3 + 1) + 1 | — | now only successor steps remain |
+| 5 | 5 | — | successor of successor of 3 |
+
+The calls go *down* (2 → 1 → 0), hit the base case, and the "+ 1" steps that were waiting are applied on the way back *up*. Each step is a mechanical lookup: a computer can do it, and so can you with a pencil.
+
+A helpful picture is a **staircase**. Equation 1 says where the bottom step is. Equation 2 says "to stand on step *n* + 1, first stand on step *n*, then climb one more". That instruction is not circular, because it always points to a *lower* step, and the staircase has a bottom.
+
+#### Why both equations are needed, and why they fit together exactly
+
+The definition works because the two equations match the two ways a natural number can be built:
+
+- **Every number is covered.** Any number is either 0 (Equation 1 applies) or the successor of some *n* (Equation 2 applies). There is no third kind of number left undefined.
+- **No number is covered twice.** 0 is not a successor, and each successor number comes from exactly one *n*. So exactly one equation applies to each input, and the answer is never ambiguous.
+- **The base case is essential.** Without Equation 1, computing add(3, 2) would go 2 → 1 → 0 → and then have nowhere to go. The descent needs a floor.
+
+If any of these failed, the "definition" would not define anything. Lean checks all three automatically: it complains about missing cases, and it checks that each recursive call is on a smaller input (Chapter 9).
+
+#### What genuinely circular definitions look like
+
+Compare with three broken attempts:
+
+| Attempt | What goes wrong |
+|---|---|
+| bad(*m*, *n*) = bad(*m*, *n*) | No progress: the input never gets smaller, so computing it never ends. It also says nothing: *every* function satisfies it. |
+| bad(*m*, *n*) = bad(*m*, *n* + 1) − 1 | The input gets *bigger* at each step: there is no floor in that direction, so it climbs forever. |
+| bad(*n*) = bad(*n*) + 1 | Contradiction: no number equals itself plus one, so *no* function satisfies this. |
+
+The real definition avoids all three problems: it makes progress, toward a floor, and exactly one function satisfies it.
+
+#### The recursion is on one input only
+
+Notice that only the **second** input of add shrinks; the first input, *m*, is passed along unchanged, like a passenger. This choice has a visible consequence. add(*n*, 0) = *n* is *immediate* (it is Equation 1). But add(0, *n*) = *n* is **not** immediate: no equation tells you directly what to do when the *first* input is 0. It has to be **proved**, by induction on *n* — that is exactly the example in Chapter 4, and it is why `rfl` proves `n + 0 = n` but not `0 + n = n` in Lean (Chapter 23).
+
+#### Building upward: one recursive definition on top of another
+
+Once addition exists, it can be used to define the next operation, again by recursion on the second input:
+
+- mul(*m*, 0) = 0
+- mul(*m*, *n* + 1) = mul(*m*, *n*) + *m*
+
+This time the "+" on the right *is* the addition we defined above — not circular, because addition was finished first. So mul(3, 2) = mul(3, 1) + 3 = (mul(3, 0) + 3) + 3 = (0 + 3) + 3 = 6. Exponentiation can be built on multiplication the same way. Each operation is a layer resting on the one below, and the bottom layer rests only on 0 and successor.
+
+> **⭐ Key point.** A recursive definition is not circular, because (1) the operation it seems to use in the recursive equation (the "+ 1") is a more basic operation, successor, that already exists, and (2) the function is only ever called again on a **smaller** input, so the calls must reach the base case. Two equations — one for 0, one for "the next number after *n*" — match the two ways of building a natural number, so every input gets exactly one answer.
+
+Recursion is how almost everything about numbers is defined in a theorem prover — including addition itself, which is why the Natural Number Game starts there.
 
 > **🔗 Bridge.** Recursion (defining) and induction (proving, Chapter 4) look like two different techniques. In dependent type theory (Chapter 22) they turn out to be *the very same thing*. This is one of the most beautiful unifications in the whole story.
 
