@@ -826,6 +826,178 @@ theorem my_zero_add (n : Nat) : 0 + n = n := by
   | succ k ih => rw [Nat.add_succ, ih]  -- use the defining equation, then the hypothesis
 ```
 
+#### The template, and how to use it
+
+Every induction proof has the same three parts. It helps to write them out explicitly every time:
+
+1. **State *P*(*n*)** precisely: what exactly is being claimed for the number *n*?
+2. **Base case:** check *P*(0) directly.
+3. **Inductive step:** let *n* be arbitrary, **assume *P*(*n*)** (this assumption is called the **induction hypothesis**, often abbreviated IH), and use it to prove *P*(*n* + 1).
+
+The trick in almost every step is the same: **find *P*(*n*) hiding inside *P*(*n* + 1)**, replace it using the induction hypothesis, and tidy up what is left. The examples below all follow this pattern.
+
+#### Example 1: adding up odd numbers gives square numbers
+
+Look at the pattern first:
+
+| *n* | sum of the first *n* odd numbers | total | *n* × *n* |
+|---|---|---|---|
+| 1 | 1 | 1 | 1 |
+| 2 | 1 + 3 | 4 | 4 |
+| 3 | 1 + 3 + 5 | 9 | 9 |
+| 4 | 1 + 3 + 5 + 7 | 16 | 16 |
+
+Checking four rows is evidence, not proof: the pattern could break at row 1,000. Induction proves it for **every** row at once.
+
+- **Claim *P*(*n*):** 1 + 3 + 5 + … + (2*n* − 1) = *n* × *n*. (The *n*-th odd number is 2*n* − 1. For *n* = 0 the sum is empty, which counts as 0.)
+- **Base case *P*(0):** the empty sum is 0, and 0 × 0 = 0. ✓
+- **Inductive step.** Assume *P*(*n*): the first *n* odd numbers add up to *n* × *n*. The sum of the first *n* + 1 odd numbers is the same sum *plus one more odd number*, the (*n* + 1)-th, which is 2*n* + 1:
+
+
+| | Expression | Why |
+|---|---|---|
+| | (1 + 3 + … + (2*n* − 1)) + (2*n* + 1) | the first *n* + 1 odd numbers |
+| = | *n* × *n* + (2*n* + 1) | **by the IH**: the bracket is the sum of the first *n* |
+| = | (*n* + 1) × (*n* + 1) | multiply out (*n* + 1) × (*n* + 1) = *n* × *n* + 2*n* + 1 ✓ ∎ |
+
+The picture explains *why*: a square of side *n* grows into a square of side *n* + 1 by adding an L-shaped border of *n* + *n* + 1 = 2*n* + 1 squares.
+
+```
+n = 3:  ■ ■ ■ □       ■ = the old 3 × 3 square (9)
+        ■ ■ ■ □       □ = the new L-shaped border:
+        ■ ■ ■ □           3 + 3 + 1 = 7 squares
+        □ □ □ □       total 9 + 7 = 16 = 4 × 4
+```
+
+That "old shape plus a new layer" picture is what an inductive step usually looks like.
+
+#### Example 2: Gauss's sum 0 + 1 + 2 + … + *n*
+
+- **Claim *P*(*n*):** 2 × (0 + 1 + … + *n*) = *n* × (*n* + 1). (Stating it with "2 ×" on the left avoids dividing by 2. So 0 + 1 + … + 100 = 100 × 101 / 2 = 5050.)
+- **Base case *P*(0):** 2 × 0 = 0 and 0 × 1 = 0. ✓
+- **Inductive step.** Assume 2 × (0 + … + *n*) = *n* × (*n* + 1). Then
+
+
+| | Expression | Why |
+|---|---|---|
+| | 2 × (0 + … + *n* + (*n* + 1)) | the claim for *n* + 1 |
+| = | 2 × (0 + … + *n*) + 2 × (*n* + 1) | split off the last term |
+| = | *n* × (*n* + 1) + 2 × (*n* + 1) | **by the IH** |
+| = | (*n* + 2) × (*n* + 1) | (*n* + 1) appears in both parts; collect it |
+| = | (*n* + 1) × ((*n* + 1) + 1) | reorder: this is exactly *P*(*n* + 1) ✓ ∎ |
+
+Again: the sum up to *n* + 1 *contains* the sum up to *n*; the IH replaces it.
+
+#### Example 3: an inequality — doubling outgrows counting
+
+- **Claim *P*(*n*):** 2ⁿ ≥ *n* + 1. (2ⁿ means 2 multiplied by itself *n* times, with 2⁰ = 1. So 1 ≥ 1, 2 ≥ 2, 4 ≥ 3, 8 ≥ 4, …)
+- **Base case *P*(0):** 2⁰ = 1 ≥ 0 + 1 = 1. ✓
+- **Inductive step.** Assume 2ⁿ ≥ *n* + 1. Then
+
+
+| | Expression | Why |
+|---|---|---|
+| | 2ⁿ⁺¹ | the left side of *P*(*n* + 1) |
+| = | 2 × 2ⁿ | one more factor of 2 |
+| ≥ | 2 × (*n* + 1) | **by the IH** (doubling both sides keeps ≥) |
+| = | *n* + 1 + *n* + 1 | multiply out |
+| ≥ | *n* + 2 | throw away the extra *n* ✓ ∎ |
+
+The new ingredient: induction works for **inequalities** as well as equations. In the step we did not need an exact match, only "at least as big", and we were allowed to throw away the extra *n* at the end.
+
+#### Example 4: divisibility — 4ⁿ − 1 is always a multiple of 3
+
+Check: 4⁰ − 1 = 0, 4¹ − 1 = 3, 4² − 1 = 15, 4³ − 1 = 63 — all multiples of 3.
+
+- **Claim *P*(*n*):** 4ⁿ − 1 = 3 × *k* for some whole number *k*.
+- **Base case *P*(0):** 4⁰ − 1 = 0 = 3 × 0. ✓
+- **Inductive step.** Assume 4ⁿ − 1 = 3*k*. Then
+
+
+| | Expression | Why |
+|---|---|---|
+| | 4ⁿ⁺¹ − 1 | the claim for *n* + 1 |
+| = | 4 × 4ⁿ − 1 | one more factor of 4 |
+| = | 4 × (4ⁿ − 1) + 3 | rearrange on purpose, to make 4ⁿ − 1 appear (check: 4 × 4ⁿ − 4 + 3) |
+| = | 4 × 3*k* + 3 | **by the IH** |
+| = | 3 × (4*k* + 1) | a multiple of 3, with new witness 4*k* + 1 ✓ ∎ |
+
+The trick here was the middle line: we had to **rearrange on purpose** until the expression from the IH (4ⁿ − 1) appeared. That is a common move. Notice also that the IH was an *existential* ("for some *k*"), and in the step we produced a new witness, 4*k* + 1 — just like the existential proofs earlier in this chapter.
+
+#### Example 5: induction about a program
+
+Induction proves facts about recursive programs, not just formulas. Take isEven from Chapter 2 (isEven(0) = true, isEven(*n* + 1) = not isEven(*n*)).
+
+- **Claim *P*(*n*):** isEven(*n* + *n*) = true. ("The program says yes to every double.")
+- **Base case *P*(0):** isEven(0 + 0) = isEven(0) = true. ✓
+- **Inductive step.** Assume isEven(*n* + *n*) = true. Now (*n* + 1) + (*n* + 1) = (*n* + *n*) + 2, so
+
+
+| | Expression | Why |
+|---|---|---|
+| | isEven((*n* + *n*) + 2) | the claim for *n* + 1 |
+| = | not isEven((*n* + *n*) + 1) | definition of isEven (second equation) |
+| = | not not isEven(*n* + *n*) | definition again |
+| = | isEven(*n* + *n*) | "not not" cancels for true/false |
+| = | true | **by the IH** ✓ ∎ |
+
+The step peeled off **two** layers of the recursion (because *n* + *n* grows by 2 when *n* grows by 1). Proofs about recursive programs are usually inductions that follow the program's own recursion.
+
+#### Example 6: why the base case matters — a "proof" that *n* = *n* + 1
+
+Here is an inductive step that works perfectly:
+
+- *Step:* assume *n* = *n* + 1. Add 1 to both sides: *n* + 1 = *n* + 2. So *P*(*n*) → *P*(*n* + 1). ✓
+
+So the dominoes are lined up so that each one would knock over the next. But the base case *P*(0) says 0 = 1, which is false: **the first domino never falls**, so nothing follows. A correct step with no base case proves nothing.
+
+#### Example 7: why the step must work for *every* n — "all horses are the same colour"
+
+A famous fake proof:
+
+- *Claim:* in any group of *n* horses (*n* ≥ 1), all horses have the same colour.
+- *Base:* a group of 1 horse — trivially all one colour. ✓
+- *"Step":* take a group of *n* + 1 horses. Remove the first: the remaining *n* are one colour (IH). Remove the last instead: those *n* are one colour (IH). The two groups overlap, so all *n* + 1 share one colour.
+
+Where is the error? The step fails at exactly one place: going **from 1 horse to 2**. With 2 horses, "remove the first" leaves {horse 2} and "remove the last" leaves {horse 1}. These groups **do not overlap**, so nothing links their colours. The step must be valid for *every* *n* — including the smallest — and here it breaks at *n* = 1, so the chain of dominoes is broken right after the first. A theorem prover would catch this immediately: it would demand a justification for the overlap that does not exist when *n* = 1.
+
+> **⭐ Key point.** Induction needs **both** parts: a base case that is actually true (Example 6), and a step that works for **every** *n*, including the smallest ones (Example 7). In the step, the work is always to locate *P*(*n*) inside *P*(*n* + 1) — sometimes by splitting off the last term of a sum (Examples 1 and 2), sometimes by factoring (Example 3), sometimes by deliberately rearranging (Example 4), sometimes by unfolding a program's definition (Example 5).
+
+#### Two of these examples in Lean
+
+```lean
+-- (this block uses `ring`, so it assumes `import Mathlib`)
+
+-- the sum of the first n odd numbers, defined by recursion
+def sumOdds : Nat → Nat
+  | 0     => 0
+  | n + 1 => sumOdds n + (2 * n + 1)
+
+-- Example 1
+theorem sumOdds_eq (n : Nat) : sumOdds n = n * n := by
+  induction n with
+  | zero => rfl                    -- base case: sumOdds 0 = 0 = 0 * 0
+  | succ k ih =>
+    simp only [sumOdds, ih]        -- unfold one step, then replace sumOdds k using the IH
+    ring                           -- k * k + (2 * k + 1) = (k + 1) * (k + 1)
+
+def isEven : Nat → Bool
+  | 0     => true
+  | n + 1 => !isEven n
+
+-- Example 5
+theorem isEven_double (n : Nat) : isEven (n + n) = true := by
+  induction n with
+  | zero => rfl                    -- isEven 0 = true
+  | succ k ih =>
+    -- syntax: `have name : statement := proof` proves a helper fact and names it.
+    have h : k + 1 + (k + 1) = (k + k) + 1 + 1 := by omega
+    rw [h]                         -- goal: isEven (k + k + 1 + 1) = true
+    simp [isEven, ih]              -- unfold twice, cancel the two `!`, use the IH
+```
+
+In both proofs, the `succ` case does exactly what the paper proof did: unfold one step of the recursion, use the induction hypothesis `ih`, and finish with algebra or simplification.
+
 > **🔗 Bridge.** Look at the shape of an induction proof: a case for 0, and a case for *n* + 1 that may use the result for *n*. Now look back at the recursive definition of addition in Chapter 2: a case for 0, and a case for *n* + 1 that may use the result for *n*. Same shape. Chapter 22 shows they are literally the same operation — the *recursor* of the natural numbers — applied in one case to produce numbers and in the other to produce proofs.
 
 > **🧩 Running example.** **Theorem.** For every natural number *n*, *n* is even or *n* is odd. (Even(*n*) means *n* = *m* + *m* for some *m*; Odd(*n*) means *n* = *m* + *m* + 1 for some *m*.)
